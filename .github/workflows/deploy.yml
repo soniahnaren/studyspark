@@ -1,0 +1,280 @@
+name: StudySpark CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+env:
+  WEB_DIR: studyspark_app/build/web
+  BASE_URL: http://127.0.0.1:8080
+  PYTHON_VERSION: "3.11"
+  NODE_VERSION: "20"
+
+jobs:
+  # ───────────────────────────────────────────────────────────────────────────
+  # 1. SELENIUM WEB TESTS (Parallel)
+  # ───────────────────────────────────────────────────────────────────────────
+  selenium-tests:
+    name: Selenium Web Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/selenium/requirements.txt
+
+      - name: Setup Chrome & ChromeDriver
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install Selenium test dependencies
+        run: pip install -r tests/selenium/requirements.txt
+
+      - name: Start StudySpark Web Server
+        run: |
+          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Run Selenium Web Test Suite (360 unique cases)
+        env:
+          BASE_URL: http://127.0.0.1:8080
+          HEADLESS: "true"
+          TEST_ENV: github-actions
+        run: python tests/selenium/test_selenium.py
+
+      - name: Upload Selenium Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-report
+          path: reports/selenium/
+          retention-days: 30
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 2. APPIUM MOBILE TESTS (Parallel)
+  # ───────────────────────────────────────────────────────────────────────────
+  appium-tests:
+    name: Appium Mobile Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/appium/requirements.txt
+
+      - name: Install Appium Python Client & reporting deps
+        run: pip install -r tests/appium/requirements.txt
+
+      - name: Run Appium Mobile Test Suite (360 unique cases)
+        env:
+          APK_PATH: app-release.apk
+          APP_PACKAGE: com.example.studyspark
+          APP_ACTIVITY: .MainActivity
+          TEST_ENV: github-actions
+        run: python tests/appium/test_appium.py
+
+      - name: Upload Appium Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-report
+          path: reports/appium/
+          retention-days: 30
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 3. LOAD / PERFORMANCE TESTS - WEB ONLY (Parallel)
+  #    Baseline: 100 virtual users continuously for 1 minute
+  # ───────────────────────────────────────────────────────────────────────────
+  load-tests:
+    name: Load Tests (Web Only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/load/requirements.txt
+
+      - name: Install Locust & reporting deps
+        run: pip install -r tests/load/requirements.txt
+
+      - name: Start StudySpark Web Server
+        run: |
+          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web_load.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Run Baseline Load Test (100 VUs, 1 minute)
+        env:
+          BASE_URL: http://127.0.0.1:8080
+          LOCUST_USERS: "100"
+          LOCUST_SPAWN_RATE: "10"
+          LOCUST_RUN_TIME: "1m"
+          LOAD_MAX_AVG_MS: "500"
+          LOAD_MAX_ERROR_PCT: "1.0"
+        run: python tests/load/run_load_test.py
+
+      - name: Upload Load Test Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-report
+          path: reports/load-testing/
+          retention-days: 30
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 4. DAST SECURITY TESTS - WEB ONLY (Parallel)
+  # ───────────────────────────────────────────────────────────────────────────
+  dast-security-tests:
+    name: DAST Security Tests (Web Only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/dast/requirements.txt
+
+      - name: Install DAST helper deps
+        run: pip install -r tests/dast/requirements.txt
+
+      - name: Start StudySpark Web Server (local CI target only)
+        run: |
+          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web_dast.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Run Safe Non-Destructive DAST Suite & Excel Export
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: python tests/dast/run_dast.py
+
+      - name: Upload DAST Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-report
+          path: reports/dast-security/
+          retention-days: 30
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 5. BUNDLE REPORTS (Runs ONLY after ALL FOUR test jobs pass)
+  # ───────────────────────────────────────────────────────────────────────────
+  bundle-reports:
+    name: Bundle Reports
+    needs:
+      - selenium-tests
+      - appium-tests
+      - load-tests
+      - dast-security-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install reporting dependencies
+        working-directory: tests
+        run: npm install --no-audit --no-fund
+
+      - name: Download Selenium Report
+        uses: actions/download-artifact@v4
+        with:
+          name: selenium-report
+          path: reports/selenium
+
+      - name: Download Appium Report
+        uses: actions/download-artifact@v4
+        with:
+          name: appium-report
+          path: reports/appium
+
+      - name: Download Load Test Report
+        uses: actions/download-artifact@v4
+        with:
+          name: load-report
+          path: reports/load-testing
+
+      - name: Download DAST Security Report
+        uses: actions/download-artifact@v4
+        with:
+          name: dast-report
+          path: reports/dast-security
+
+      - name: Bundle Final Excel & HTML Summary
+        run: node scripts/bundle_reports.js
+
+      - name: Upload Bundled Reports Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundled-final-reports
+          path: reports/
+          retention-days: 30
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 6. DEPLOY WEB ONLY TO GITHUB PAGES (Runs ONLY after Bundle Reports passes)
+  # ───────────────────────────────────────────────────────────────────────────
+  deploy:
+    name: Deploy Web to GitHub Pages
+    needs:
+      - bundle-reports
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Web Build Artifact (Web ONLY - no APK)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.WEB_DIR }}
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

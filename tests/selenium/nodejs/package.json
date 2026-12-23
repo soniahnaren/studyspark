@@ -1,0 +1,13 @@
+{
+  "name": "studyspark-selenium-nodejs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js Selenium Web E2E testing and Excel analysis for StudySpark web application",
+  "scripts": {
+    "test": "node test_selenium_e2e.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.29.0"
+  }
+}

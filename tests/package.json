@@ -1,0 +1,16 @@
+{
+  "name": "studyspark-qa-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated testing, Excel reporting, and CI/CD utilities for StudySpark (Web + Android)",
+  "scripts": {
+    "generate:cases": "node ../scripts/generate_test_cases.js",
+    "generate:excel": "node ../scripts/generate_excel_reports.js",
+    "bundle:reports": "node ../scripts/bundle_reports.js",
+    "test:selenium:node": "node selenium/nodejs/test_selenium_e2e.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.29.0"
+  }
+}

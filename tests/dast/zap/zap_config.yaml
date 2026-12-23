@@ -1,0 +1,23 @@
+env:
+  contexts:
+    - name: studyspark-web
+      urls:
+        - http://127.0.0.1:8080
+      includePaths:
+        - http://127.0.0.1:8080.*
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: spider
+    parameters:
+      context: studyspark-web
+      maxDuration: 1
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: reports/dast-security
+      reportFile: zap_report
