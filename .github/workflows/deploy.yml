@@ -242,6 +242,8 @@ jobs:
           path: reports/dast-security
 
       - name: Bundle Final Excel & HTML Summary
+        env:
+          NODE_PATH: tests/node_modules
         run: node scripts/bundle_reports.js
 
       - name: Upload Bundled Reports Artifact
