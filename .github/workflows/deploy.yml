@@ -46,9 +46,9 @@ jobs:
       - name: Install Selenium test dependencies
         run: pip install -r tests/selenium/requirements.txt
 
-      - name: Start StudySpark Web Server
+      - name: Start StudySpark Web Server (SPA-aware)
         run: |
-          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web.log 2>&1 &
+          python3 scripts/spa_server.py 8080 "${{ env.WEB_DIR }}" > /tmp/web.log 2>&1 &
           for i in $(seq 1 20); do
             if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
             sleep 1
@@ -126,9 +126,9 @@ jobs:
       - name: Install Locust & reporting deps
         run: pip install -r tests/load/requirements.txt
 
-      - name: Start StudySpark Web Server
+      - name: Start StudySpark Web Server (SPA-aware)
         run: |
-          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web_load.log 2>&1 &
+          python3 scripts/spa_server.py 8080 "${{ env.WEB_DIR }}" > /tmp/web_load.log 2>&1 &
           for i in $(seq 1 20); do
             if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
             sleep 1
@@ -172,9 +172,9 @@ jobs:
       - name: Install DAST helper deps
         run: pip install -r tests/dast/requirements.txt
 
-      - name: Start StudySpark Web Server (local CI target only)
+      - name: Start StudySpark Web Server (local CI SPA target only)
         run: |
-          python3 -m http.server 8080 --directory "${{ env.WEB_DIR }}" > /tmp/web_dast.log 2>&1 &
+          python3 scripts/spa_server.py 8080 "${{ env.WEB_DIR }}" > /tmp/web_dast.log 2>&1 &
           for i in $(seq 1 20); do
             if curl -fsS "${{ env.BASE_URL }}" > /dev/null; then break; fi
             sleep 1
@@ -269,6 +269,9 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+
+      - name: Prepare SPA fallback 404.html for GitHub Pages
+        run: cp "${{ env.WEB_DIR }}/index.html" "${{ env.WEB_DIR }}/404.html"
 
       - name: Upload Web Build Artifact (Web ONLY - no APK)
         uses: actions/upload-pages-artifact@v3
