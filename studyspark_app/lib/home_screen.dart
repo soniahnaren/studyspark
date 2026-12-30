@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'session.dart';
 import 'app_theme.dart';
+import 'local_store.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -18,12 +19,253 @@ class _HomeScreenState extends State<HomeScreen>
   Map<String, dynamic> _dashboard = {};
   bool _loadingDashboard = false;
 
+  int _streak = 1;
+  double _localAttendance = 0.0;
+  List<Map<String, dynamic>> _localTodayClasses = [];
+
   Future<void> _loadDashboard() async {
-    setState(() => _loadingDashboard = true);
-    try {
-      final res = await ApiService.getDashboard(Session.userId);
-      if (res is Map && mounted) setState(() => _dashboard = Map<String, dynamic>.from(res));
-    } catch (_) {} finally { if (mounted) setState(() => _loadingDashboard = false); }
+    // Update & persist daily login streak immediately (minimum 1d on open/login today)
+    final localStreak = LocalStore.recordDailyLogin();
+    final localAtt = LocalStore.getOverallAttendance();
+    final localClasses = LocalStore.getTodaysClasses();
+
+    if (mounted) {
+      setState(() {
+        _streak = localStreak;
+        _localAttendance = localAtt;
+        _localTodayClasses = localClasses;
+        _loadingDashboard = true;
+      });
+    }
+
+    if (Session.userId > 0) {
+      try {
+        final res = await ApiService.getDashboard(Session.userId);
+        if (res is Map && mounted) {
+          setState(() => _dashboard = Map<String, dynamic>.from(res));
+        }
+      } catch (_) {}
+    }
+
+    if (mounted) setState(() => _loadingDashboard = false);
+  }
+
+  List<Map<String, dynamic>> get _mergedTodaysClasses {
+    final apiClasses = (_dashboard['todays_classes'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    // Combine local linked classes + backend classes without duplicating by subject+start_time
+    final combined = <Map<String, dynamic>>[..._localTodayClasses];
+    for (final c in apiClasses) {
+      final exists = combined.any((x) =>
+          x['subject']?.toString() == c['subject']?.toString() &&
+          x['start_time']?.toString() == c['start_time']?.toString());
+      if (!exists) combined.add(c);
+    }
+    return combined;
+  }
+
+  double get _effectiveAttendance {
+    if (LocalStore.getTotalClasses() > 0) return _localAttendance;
+    return ((_dashboard['overall_attendance'] ?? _localAttendance) as num).toDouble();
+  }
+
+  int get _effectiveStreak {
+    final apiStreak = ((_dashboard['streak'] ?? 0) as num).toInt();
+    return apiStreak > _streak ? apiStreak : _streak;
+  }
+
+  void _showAddTodayClassSheet() {
+    final subjects = LocalStore.getSubjects();
+    if (subjects.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Add a subject first under Subjects to link it to Today\'s Classes.',
+            style: TextStyle(fontFamily: 'Poppins'),
+          ),
+          action: SnackBarAction(
+            label: 'Go to Subjects',
+            onPressed: () => Navigator.pushNamed(context, '/subjects').then((_) => _loadDashboard()),
+          ),
+        ),
+      );
+      return;
+    }
+
+    Map<String, dynamic> selectedSubject = subjects.first;
+    final startCtrl = TextEditingController(text: '09:00 AM');
+    final endCtrl = TextEditingController(text: '10:00 AM');
+    final roomCtrl = TextEditingController(text: 'Room 101');
+    String selectedType = 'Lecture';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.bgCardLight,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.textMuted.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  ShaderMask(
+                    shaderCallback: (b) => AppGradients.primaryGradient.createShader(b),
+                    child: const Text(
+                      "Add to Today's Classes",
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white, fontFamily: 'Poppins'),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Select Subject', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontFamily: 'Poppins', fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgCard,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withOpacity(0.08)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        dropdownColor: AppTheme.bgCardLight,
+                        value: selectedSubject['id'].toString(),
+                        style: const TextStyle(color: AppTheme.textPrimary, fontFamily: 'Poppins', fontSize: 14),
+                        items: subjects
+                            .map((s) => DropdownMenuItem<String>(
+                                  value: s['id'].toString(),
+                                  child: Text('${s['name']} (${s['code']})'),
+                                ))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val == null) return;
+                          setModalState(() {
+                            selectedSubject = subjects.firstWhere((s) => s['id'].toString() == val);
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(child: _miniField(startCtrl, 'Start Time', Icons.access_time_rounded)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _miniField(endCtrl, 'End Time', Icons.schedule_rounded)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _miniField(roomCtrl, 'Room / Venue', Icons.location_on_outlined),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: ['Lecture', 'Lab', 'Tutorial'].map((t) {
+                      final active = selectedType == t;
+                      return GestureDetector(
+                        onTap: () => setModalState(() => selectedType = t),
+                        child: Container(
+                          margin: const EdgeInsets.only(right: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: active ? AppTheme.primary : AppTheme.bgCard,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            t,
+                            style: TextStyle(
+                              color: active ? Colors.white : AppTheme.textSecondary,
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 22),
+                  GradientButton(
+                    text: 'Add Class',
+                    icon: Icons.add_rounded,
+                    onPressed: () async {
+                      LocalStore.addTodayClass(
+                        subjectId: selectedSubject['id'],
+                        subject: selectedSubject['name'].toString(),
+                        startTime: startCtrl.text,
+                        endTime: endCtrl.text,
+                        room: roomCtrl.text,
+                        type: selectedType,
+                        color: selectedSubject['color']?.toString() ?? '#6C63FF',
+                      );
+                      if (Session.userId > 0) {
+                        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                        final day = days[DateTime.now().weekday - 1];
+                        try {
+                          await ApiService.addTimetableEntry({
+                            'user_id': Session.userId,
+                            'subject': selectedSubject['name'].toString(),
+                            'day': day,
+                            'start_time': startCtrl.text.trim(),
+                            'end_time': endCtrl.text.trim(),
+                            'room': roomCtrl.text.trim(),
+                            'type': selectedType,
+                            'color': selectedSubject['color']?.toString() ?? '#6C63FF',
+                          });
+                        } catch (_) {}
+                      }
+                      if (mounted) {
+                        setState(() => _localTodayClasses = LocalStore.getTodaysClasses());
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniField(TextEditingController ctrl, String hint, IconData icon) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.bgCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withOpacity(0.08)),
+      ),
+      child: TextField(
+        controller: ctrl,
+        style: const TextStyle(color: AppTheme.textPrimary, fontFamily: 'Poppins', fontSize: 13),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(color: AppTheme.textMuted, fontFamily: 'Poppins', fontSize: 13),
+          prefixIcon: Icon(icon, color: AppTheme.textMuted, size: 18),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        ),
+      ),
+    );
   }
 
   @override
@@ -69,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen>
       'icon': Icons.check_circle_outline_rounded,
       'gradient': [Color(0xFF38BDF8), Color(0xFF6C63FF)],
       'route': '/attendance',
-      'count': (_dashboard['overall_attendance'] ?? 0.0).toStringAsFixed(0) + '%',
+      'count': _effectiveAttendance.toStringAsFixed(0) + '%',
     },
     {
       'title': 'Pomodoro',
@@ -185,18 +427,49 @@ class _HomeScreenState extends State<HomeScreen>
                             fontFamily: 'Poppins',
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () =>
-                              Navigator.pushNamed(context, '/timetable').then((_) => _loadDashboard()),
-                          child: Text(
-                            'See all →',
-                            style: TextStyle(
-                              color: AppTheme.primary,
-                              fontSize: 13,
-                              fontFamily: 'Poppins',
-                              fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: _showAddTodayClassSheet,
+                              child: Container(
+                                margin: const EdgeInsets.only(right: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primary.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppTheme.primary.withOpacity(0.45)),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.add_rounded, color: AppTheme.primary, size: 15),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Add Class',
+                                      style: TextStyle(
+                                        color: AppTheme.primary,
+                                        fontSize: 12,
+                                        fontFamily: 'Poppins',
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
+                            GestureDetector(
+                              onTap: () =>
+                                  Navigator.pushNamed(context, '/timetable').then((_) => _loadDashboard()),
+                              child: Text(
+                                'See all →',
+                                style: TextStyle(
+                                  color: AppTheme.primary,
+                                  fontSize: 13,
+                                  fontFamily: 'Poppins',
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -205,15 +478,38 @@ class _HomeScreenState extends State<HomeScreen>
 
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                          (context, i) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _buildScheduleItem((_dashboard['todays_classes'] as List? ?? [])[i] as Map<String, dynamic>),
-                      ),
-                      childCount: ((_dashboard['todays_classes'] as List?)?.length ?? 0),
-                    ),
-                  ),
+                  sliver: _mergedTodaysClasses.isEmpty
+                      ? SliverToBoxAdapter(
+                          child: Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: AppTheme.bgCard,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: Colors.white.withOpacity(0.06)),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.event_note_outlined, color: AppTheme.textMuted),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'No classes scheduled today. Tap "+ Add Class" to pick from your Subjects.',
+                                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, fontFamily: 'Poppins'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, i) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _buildScheduleItem(_mergedTodaysClasses[i]),
+                            ),
+                            childCount: _mergedTodaysClasses.length,
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -321,9 +617,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _buildStatsRow() {
-    final attendance = ((_dashboard['overall_attendance'] ?? 0.0) as num).toDouble();
+    final attendance = _effectiveAttendance;
     final avgMarks   = ((_dashboard['avg_marks'] ?? 0.0) as num).toDouble();
-    final streak     = ((_dashboard['streak'] ?? 0) as num).toInt();
+    final streak     = _effectiveStreak;
     final stats = [
       {
         'label': 'Attendance',

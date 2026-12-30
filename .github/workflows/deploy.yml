@@ -269,12 +269,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Flutter Web (Release, base-href /studyspark/)
+        working-directory: studyspark_app
+        run: |
+          flutter pub get
+          flutter build web --release --base-href "/studyspark/"
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Set /studyspark/ base-href, .nojekyll, and SPA 404.html for GitHub Pages
+      - name: Add .nojekyll and SPA 404.html for GitHub Pages
         run: |
-          sed -i 's|<base href="/">|<base href="/studyspark/">|g' "${{ env.WEB_DIR }}/index.html"
           cp "${{ env.WEB_DIR }}/index.html" "${{ env.WEB_DIR }}/404.html"
           touch "${{ env.WEB_DIR }}/.nojekyll"
 

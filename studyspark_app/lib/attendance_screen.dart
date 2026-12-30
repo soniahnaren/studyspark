@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'session.dart';
+import 'local_store.dart';
 import 'dart:math' as math;
 import 'app_theme.dart';
 
@@ -22,24 +23,69 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   Future<void> _loadAttendance() async {
     setState(() => _loadingAttendance = true);
-    try {
-      final res = await ApiService.getAttendance(Session.userId);
-      if (res is Map && res.containsKey('subjects') && mounted) {
-        setState(() { _apiSubjects = List<Map<String, dynamic>>.from(res['subjects']); });
-      }
-    } catch (_) {} finally { if (mounted) setState(() => _loadingAttendance = false); }
+    // Load local persisted subjects immediately so /attendance stays in sync with /subjects
+    final local = LocalStore.getSubjects();
+    final mappedLocal = local.map((s) {
+      final attended = ((s['attended'] ?? 0) as num).toInt();
+      final total = ((s['total'] ?? 0) as num).toInt();
+      final pct = total == 0 ? 0.0 : double.parse(((attended / total) * 100).toStringAsFixed(1));
+      return <String, dynamic>{
+        'subject_id': s['id'],
+        'subject': s['name'],
+        'color': s['color'] ?? '#6C63FF',
+        'attended': attended,
+        'total': total,
+        'percentage': pct,
+        'classes_needed': LocalStore.classesNeededFor75(attended, total),
+      };
+    }).toList();
+    if (mounted) {
+      setState(() {
+        _apiSubjects = mappedLocal;
+        _loadingAttendance = false;
+      });
+    }
+
+    if (Session.userId > 0) {
+      try {
+        final res = await ApiService.getAttendance(Session.userId);
+        if (res is Map && res.containsKey('subjects') && mounted) {
+          final apiList = List<Map<String, dynamic>>.from(res['subjects']);
+          if (apiList.isNotEmpty) {
+            setState(() => _apiSubjects = apiList);
+          }
+        }
+      } catch (_) {}
+    }
   }
 
   Future<void> _markViaApi(int index, bool present) async {
     final subj = _apiSubjects[index];
-    try {
-      await ApiService.markAttendance({
-        'user_id': Session.userId,
-        'subject_id': subj['subject_id'],
-        'status': present ? 'present' : 'absent',
+    final id = subj['subject_id'];
+    final updated = LocalStore.markAttendance(id, present);
+    if (updated != null && mounted) {
+      final attended = ((updated['attended'] ?? 0) as num).toInt();
+      final total = ((updated['total'] ?? 0) as num).toInt();
+      final pct = total == 0 ? 0.0 : double.parse(((attended / total) * 100).toStringAsFixed(1));
+      setState(() {
+        _apiSubjects[index] = {
+          ...subj,
+          'attended': attended,
+          'total': total,
+          'percentage': pct,
+          'classes_needed': LocalStore.classesNeededFor75(attended, total),
+        };
       });
-      _loadAttendance();
-    } catch (_) {}
+    }
+    if (Session.userId > 0 && id is int) {
+      try {
+        await ApiService.markAttendance({
+          'user_id': Session.userId,
+          'subject_id': id,
+          'status': present ? 'present' : 'absent',
+        });
+      } catch (_) {}
+    }
   }
 
   @override
