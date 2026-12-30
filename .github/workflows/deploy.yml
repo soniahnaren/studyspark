@@ -272,8 +272,11 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Prepare SPA fallback 404.html for GitHub Pages
-        run: cp "${{ env.WEB_DIR }}/index.html" "${{ env.WEB_DIR }}/404.html"
+      - name: Set /studyspark/ base-href, .nojekyll, and SPA 404.html for GitHub Pages
+        run: |
+          sed -i 's|<base href="/">|<base href="/studyspark/">|g' "${{ env.WEB_DIR }}/index.html"
+          cp "${{ env.WEB_DIR }}/index.html" "${{ env.WEB_DIR }}/404.html"
+          touch "${{ env.WEB_DIR }}/.nojekyll"
 
       - name: Upload Web Build Artifact (Web ONLY - no APK)
         uses: actions/upload-pages-artifact@v3
