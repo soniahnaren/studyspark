@@ -14,6 +14,9 @@ from functools import partial
 class SPAHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         clean_path = self.path.split("?", 1)[0]
+        if clean_path.startswith("/studyspark/"):
+            clean_path = clean_path[len("/studyspark"):]
+            self.path = clean_path
         if clean_path == "/favicon.ico":
             self.path = "/favicon.png"
         else:
