@@ -10,6 +10,46 @@ class LocalStore {
   static const _kTodayClasses = 'studyspark_today_classes_v1';
   static const _kStreak = 'studyspark_streak_v1';
   static const _kLastLoginDate = 'studyspark_last_login_date_v1';
+  static const _kUserProfile = 'studyspark_user_profile_v1';
+
+  // ── User Profile (Email is immutable unique identifier) ──────────
+  static void saveUserProfile(Map<String, dynamic> profile) {
+    final existing = getUserProfile();
+    final immutableEmail = (existing['email']?.toString().isNotEmpty ?? false)
+        ? existing['email'].toString()
+        : (profile['email']?.toString() ?? '');
+    final merged = <String, dynamic>{
+      ...existing,
+      ...profile,
+      if (immutableEmail.isNotEmpty) 'email': immutableEmail,
+    };
+    storageWrite(_kUserProfile, jsonEncode(merged));
+  }
+
+  static Map<String, dynamic> getUserProfile() {
+    final raw = storageRead(_kUserProfile);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return {};
+  }
+
+  static String getDisplayName({String? sessionName, String? sessionEmail}) {
+    final sName = (sessionName ?? '').trim();
+    if (sName.isNotEmpty) return sName;
+    final stored = getUserProfile();
+    final savedName = (stored['name'] ?? '').toString().trim();
+    if (savedName.isNotEmpty) return savedName;
+    final email = ((sessionEmail ?? '').trim().isNotEmpty)
+        ? sessionEmail!.trim()
+        : (stored['email'] ?? '').toString().trim();
+    if (email.contains('@')) {
+      return email.split('@').first;
+    }
+    return 'Student';
+  }
 
   // ── Date helper (YYYY-MM-DD local) ───────────────────────────────
   static String _dateKey(DateTime dt) {

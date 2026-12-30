@@ -1,35 +1,38 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Brand Colors
-  static const Color primary = Color(0xFF6C63FF);
-  static const Color primaryDark = Color(0xFF4B44CC);
-  static const Color secondary = Color(0xFFFF6584);
-  static const Color accent = Color(0xFF43E97B);
-  static const Color warning = Color(0xFFFFB347);
-  static const Color danger = Color(0xFFFF4757);
+  // Brand Colors (Clean Cohesive Dark Blue Palette)
+  static const Color primary = Color(0xFF4F8FF7);
+  static const Color primaryDark = Color(0xFF2563EB);
+  static const Color secondary = Color(0xFF60A5FA);
+  static const Color accent = Color(0xFF34D399);
+  static const Color warning = Color(0xFFFBBF24);
+  static const Color danger = Color(0xFFF87171);
 
-  // Backgrounds
-  static const Color bgDark = Color(0xFF0F0E17);
-  static const Color bgCard = Color(0xFF1A1828);
-  static const Color bgCardLight = Color(0xFF232136);
-  static const Color surface = Color(0xFF2D2B3D);
+  // Backgrounds (Deep Navy)
+  static const Color bgDark = Color(0xFF070D1F);
+  static const Color bgCard = Color(0xFF0E1B38);
+  static const Color bgCardLight = Color(0xFF13244A);
+  static const Color surface = Color(0xFF1A2F5A);
 
-  // Text
-  static const Color textPrimary = Color(0xFFF8F8F2);
-  static const Color textSecondary = Color(0xFFAEACC8);
-  static const Color textMuted = Color(0xFF6E6C8A);
+  // Borders
+  static const Color borderSubtle = Color(0xFF1F3564);
+
+  // Text (High Contrast)
+  static const Color textPrimary = Color(0xFFF1F5F9);
+  static const Color textSecondary = Color(0xFFA8B8D8);
+  static const Color textMuted = Color(0xFF6E83A8);
 
   // Subject Colors
   static const List<Color> subjectColors = [
-    Color(0xFF6C63FF),
-    Color(0xFFFF6584),
-    Color(0xFF43E97B),
-    Color(0xFFFFB347),
+    Color(0xFF4F8FF7),
     Color(0xFF38BDF8),
-    Color(0xFFA78BFA),
-    Color(0xFFFB7185),
     Color(0xFF34D399),
+    Color(0xFFFBBF24),
+    Color(0xFFF472B6),
+    Color(0xFF818CF8),
+    Color(0xFFFB7185),
+    Color(0xFF2DD4BF),
   ];
 
   static ThemeData get darkTheme {
@@ -50,7 +53,7 @@ class AppTheme {
         iconTheme: IconThemeData(color: textPrimary),
         titleTextStyle: TextStyle(
           color: textPrimary,
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w700,
           fontFamily: 'Poppins',
         ),
@@ -66,28 +69,28 @@ class AppTheme {
   }
 }
 
-// Reusable Gradient Decorations
+// Reusable Gradient Decorations (Subtle Navy-Blue Gradients)
 class AppGradients {
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF6C63FF), Color(0xFF9B59B6)],
+    colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient accentGradient = LinearGradient(
-    colors: [Color(0xFF43E97B), Color(0xFF38F9D7)],
+    colors: [Color(0xFF059669), Color(0xFF34D399)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient dangerGradient = LinearGradient(
-    colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
+    colors: [Color(0xFFDC2626), Color(0xFFF87171)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient warmGradient = LinearGradient(
-    colors: [Color(0xFFFFB347), Color(0xFFFFCC02)],
+    colors: [Color(0xFFD97706), Color(0xFFFBBF24)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -114,13 +117,13 @@ class GlassCard extends StatelessWidget {
       padding: padding ?? const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: color ?? AppTheme.bgCard,
-        borderRadius: BorderRadius.circular(borderRadius ?? 20),
-        border: Border.all(color: Colors.white.withOpacity(0.07), width: 1),
+        borderRadius: BorderRadius.circular(borderRadius ?? 16),
+        border: Border.all(color: AppTheme.borderSubtle, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.22),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -143,7 +146,7 @@ class GradientButton extends StatelessWidget {
     required this.onPressed,
     this.gradient,
     this.width,
-    this.height = 56,
+    this.height = 52,
     this.icon,
   });
 
@@ -156,12 +159,12 @@ class GradientButton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           gradient: gradient ?? AppGradients.primaryGradient,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: AppTheme.primary.withOpacity(0.4),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
+              color: const Color(0xFF1E3A8A).withOpacity(0.45),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
@@ -169,17 +172,17 @@ class GradientButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, color: Colors.white, size: 20),
+              Icon(icon, color: Colors.white, size: 19),
               const SizedBox(width: 8),
             ],
             Text(
               text,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
                 fontFamily: 'Poppins',
-                letterSpacing: 0.5,
+                letterSpacing: 0.3,
               ),
             ),
           ],

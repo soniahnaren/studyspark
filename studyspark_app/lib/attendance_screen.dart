@@ -450,73 +450,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
           const SizedBox(height: 14),
 
-          // Mark buttons
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _markViaApi(index, true),
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      gradient: AppGradients.accentGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.check_circle_outline_rounded,
-                            color: Colors.white, size: 16),
-                        SizedBox(width: 6),
-                        Text(
-                          'Present',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _markViaApi(index, false),
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppTheme.danger.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.danger.withOpacity(0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.cancel_outlined,
-                            color: AppTheme.danger, size: 16),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Absent',
-                          style: TextStyle(
-                            color: AppTheme.danger,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // View-only screen: attendance records are managed from /subjects
         ],
       ),
     );

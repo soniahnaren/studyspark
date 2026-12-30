@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'session.dart';
+import 'local_store.dart';
 import 'app_theme.dart';
 import 'login_screen.dart';
 
@@ -18,37 +19,54 @@ class _ProfileScreenState extends State<ProfileScreen>
   late Animation<Offset> _slideAnim;
 
   final Map<String, String> _studentInfo = {
-    'name': 'Arjun Krishnamurthy',
-    'email': 'arjun.k@college.edu',
-    'course': 'B.Tech Computer Science',
-    'year': '3rd Year',
-    'phone': '+91 98765 43210',
+    'name': 'Student',
+    'email': '',
+    'course': '',
+    'year': '1st Year',
+    'phone': '',
   };
+
+  final List<String> _years = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Post Grad'];
 
   // Avatar color — user can pick from these
   int _selectedColorIndex = 0;
   final List<Color> _avatarColors = [
-    const Color(0xFF6C63FF),
-    const Color(0xFFFF6584),
-    const Color(0xFF43E97B),
-    const Color(0xFFFFB347),
+    const Color(0xFF3B82F6),
     const Color(0xFF38BDF8),
-    const Color(0xFFA78BFA),
+    const Color(0xFF34D399),
+    const Color(0xFFFBBF24),
+    const Color(0xFF818CF8),
+    const Color(0xFF2DD4BF),
   ];
 
   Future<void> _loadProfile() async {
-    try {
-      final res = await ApiService.getProfile(Session.userId);
-      if (res is Map && res.containsKey('name') && mounted) {
-        setState(() {
-          _studentInfo['name']    = res['name']    ?? '';
-          _studentInfo['email']   = res['email']   ?? '';
-          _studentInfo['phone']   = res['phone']   ?? '';
-          _studentInfo['course']  = res['course']  ?? '';
-          _studentInfo['year']    = res['year']    ?? '';
-        });
-      }
-    } catch (_) {}
+    final stored = LocalStore.getUserProfile();
+    if (mounted) {
+      setState(() {
+        _studentInfo['name'] = (Session.name.isNotEmpty ? Session.name : (stored['name']?.toString() ?? '')).trim();
+        _studentInfo['email'] = (Session.email.isNotEmpty ? Session.email : (stored['email']?.toString() ?? '')).trim();
+        _studentInfo['phone'] = (Session.phone.isNotEmpty ? Session.phone : (stored['phone']?.toString() ?? '')).trim();
+        _studentInfo['course'] = (Session.course.isNotEmpty ? Session.course : (stored['course']?.toString() ?? '')).trim();
+        final yr = (Session.year.isNotEmpty ? Session.year : (stored['year']?.toString() ?? '1st Year')).trim();
+        _studentInfo['year'] = _years.contains(yr) ? yr : '1st Year';
+      });
+    }
+    if (Session.userId > 0) {
+      try {
+        final res = await ApiService.getProfile(Session.userId);
+        if (res is Map && res.containsKey('name') && mounted) {
+          final updated = {
+            'name': (res['name'] ?? _studentInfo['name'] ?? '').toString(),
+            'email': (res['email'] ?? _studentInfo['email'] ?? '').toString(),
+            'phone': (res['phone'] ?? _studentInfo['phone'] ?? '').toString(),
+            'course': (res['course'] ?? _studentInfo['course'] ?? '').toString(),
+            'year': (res['year'] ?? _studentInfo['year'] ?? '1st Year').toString(),
+          };
+          LocalStore.saveUserProfile(updated);
+          setState(() => _studentInfo.addAll(updated));
+        }
+      } catch (_) {}
+    }
   }
 
   @override
@@ -74,9 +92,15 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   String get _initials {
-    final parts = _studentInfo['name']!.trim().split(' ');
-    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    return parts[0][0].toUpperCase();
+    final display = LocalStore.getDisplayName(
+      sessionName: _studentInfo['name'],
+      sessionEmail: _studentInfo['email'],
+    );
+    final parts = display.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return display.isNotEmpty ? display[0].toUpperCase() : 'S';
   }
 
   Color get _avatarColor => _avatarColors[_selectedColorIndex];
@@ -441,19 +465,32 @@ class _ProfileScreenState extends State<ProfileScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            f['label'] as String,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 11,
-                              fontFamily: 'Poppins',
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                f['label'] as String,
+                                style: const TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11,
+                                  fontFamily: 'Poppins',
+                                ),
+                              ),
+                              if (f['key'] == 'email') ...[
+                                const SizedBox(width: 6),
+                                const Icon(Icons.lock_outline_rounded, size: 12, color: AppTheme.textMuted),
+                                const SizedBox(width: 3),
+                                const Text(
+                                  'Read-only',
+                                  style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontFamily: 'Poppins'),
+                                ),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _studentInfo[f['key']]!,
+                            (_studentInfo[f['key']] ?? '').isNotEmpty ? _studentInfo[f['key']]! : 'Not set',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppTheme.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               fontFamily: 'Poppins',
@@ -544,74 +581,118 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   void _showEditSheet(BuildContext context) async {
-    final controllers = {
-      'name':   TextEditingController(text: _studentInfo['name']),
-      'email':  TextEditingController(text: _studentInfo['email']),
-      'phone':  TextEditingController(text: _studentInfo['phone']),
-      'course': TextEditingController(text: _studentInfo['course']),
-    };
+    final nameCtrl = TextEditingController(text: _studentInfo['name']);
+    final emailCtrl = TextEditingController(text: _studentInfo['email']);
+    final phoneCtrl = TextEditingController(text: _studentInfo['phone']);
+    final courseCtrl = TextEditingController(text: _studentInfo['course']);
+    String selectedYear = _years.contains(_studentInfo['year']) ? _studentInfo['year']! : '1st Year';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => Padding(
-        padding:
-        EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          decoration: const BoxDecoration(
-            color: AppTheme.bgCard,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+            decoration: const BoxDecoration(
+              color: AppTheme.bgCard,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: AppTheme.borderSubtle)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
                     child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(2)))),
-                const SizedBox(height: 20),
-                const Text('Edit Profile',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Poppins')),
-                const SizedBox(height: 20),
-                _field(controllers['name']!,   'Full Name', Icons.person_rounded),
-                const SizedBox(height: 12),
-                _field(controllers['email']!,  'Email',     Icons.email_rounded),
-                const SizedBox(height: 12),
-                _field(controllers['phone']!,  'Phone',     Icons.phone_rounded),
-                const SizedBox(height: 12),
-                _field(controllers['course']!, 'Course',    Icons.school_rounded),
-                const SizedBox(height: 24),
-                GradientButton(
-                  text: 'Save Changes',
-                  onPressed: () async {
-                    try {
-                      await ApiService.updateProfile(Session.userId, {
-                        'name':   controllers['name']!.text,
-                        'phone':  controllers['phone']!.text,
-                        'course': controllers['course']!.text,
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Edit Profile',
+                    style: TextStyle(color: AppTheme.textPrimary, fontSize: 20, fontWeight: FontWeight.bold, fontFamily: 'Poppins'),
+                  ),
+                  const SizedBox(height: 20),
+                  _field(nameCtrl, 'Full Name', Icons.person_rounded),
+                  const SizedBox(height: 12),
+                  // Email is the immutable unique account identifier — strictly read-only
+                  _field(emailCtrl, 'Email (cannot be changed)', Icons.lock_outline_rounded, readOnly: true),
+                  const SizedBox(height: 12),
+                  _field(phoneCtrl, 'Phone', Icons.phone_rounded),
+                  const SizedBox(height: 12),
+                  _field(courseCtrl, 'Course', Icons.school_rounded),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgCardLight,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        dropdownColor: AppTheme.bgCardLight,
+                        value: selectedYear,
+                        style: const TextStyle(color: AppTheme.textPrimary, fontFamily: 'Poppins', fontSize: 14),
+                        items: _years.map((y) => DropdownMenuItem(value: y, child: Text(y))).toList(),
+                        onChanged: (v) {
+                          if (v != null) setModalState(() => selectedYear = v);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  GradientButton(
+                    text: 'Save Changes',
+                    onPressed: () async {
+                      final newName = nameCtrl.text.trim();
+                      final newPhone = phoneCtrl.text.trim();
+                      final newCourse = courseCtrl.text.trim();
+                      final immutableEmail = _studentInfo['email'] ?? '';
+
+                      if (Session.userId > 0) {
+                        try {
+                          // Never send email in profile update — email is immutable
+                          await ApiService.updateProfile(Session.userId, {
+                            'name': newName,
+                            'phone': newPhone,
+                            'course': newCourse,
+                            'year': selectedYear,
+                          });
+                        } catch (_) {}
+                      }
+                      Session.name = newName;
+                      Session.phone = newPhone;
+                      Session.course = newCourse;
+                      Session.year = selectedYear;
+                      LocalStore.saveUserProfile({
+                        'name': newName,
+                        'email': immutableEmail,
+                        'phone': newPhone,
+                        'course': newCourse,
+                        'year': selectedYear,
                       });
-                    } catch (_) {}
-                    setState(() {
-                      controllers.forEach((key, ctrl) {
-                        if (ctrl.text.isNotEmpty) _studentInfo[key] = ctrl.text;
-                      });
-                    });
-                    Navigator.pop(context);
-                  },
-                  gradient: AppGradients.primaryGradient,
-                ),
-              ],
+                      if (mounted) {
+                        setState(() {
+                          _studentInfo['name'] = newName;
+                          _studentInfo['phone'] = newPhone;
+                          _studentInfo['course'] = newCourse;
+                          _studentInfo['year'] = selectedYear;
+                        });
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    gradient: AppGradients.primaryGradient,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -619,29 +700,39 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
-  Widget _field(TextEditingController ctrl, String hint, IconData icon) {
+  Widget _field(TextEditingController ctrl, String hint, IconData icon, {bool readOnly = false}) {
     return TextField(
       controller: ctrl,
-      style: const TextStyle(color: Colors.white, fontFamily: 'Poppins'),
+      readOnly: readOnly,
+      enabled: !readOnly,
+      style: TextStyle(
+        color: readOnly ? AppTheme.textMuted : AppTheme.textPrimary,
+        fontFamily: 'Poppins',
+      ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle:
-        const TextStyle(color: Colors.white38, fontFamily: 'Poppins'),
-        prefixIcon: Icon(icon, color: AppTheme.primary, size: 20),
+        labelText: readOnly ? 'Email (Read-only · Unique ID)' : null,
+        labelStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 12, fontFamily: 'Poppins'),
+        hintStyle: const TextStyle(color: Colors.white38, fontFamily: 'Poppins'),
+        prefixIcon: Icon(icon, color: readOnly ? AppTheme.textMuted : AppTheme.primary, size: 20),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.05),
+        fillColor: readOnly ? AppTheme.bgDark : AppTheme.bgCardLight,
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide:
-            BorderSide(color: Colors.white.withOpacity(0.1))),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.borderSubtle),
+        ),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide:
-            BorderSide(color: Colors.white.withOpacity(0.1))),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.borderSubtle),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.borderSubtle),
+        ),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide:
-            const BorderSide(color: AppTheme.primary, width: 1.5)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+        ),
       ),
     );
   }

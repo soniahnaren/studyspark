@@ -288,49 +288,49 @@ class _HomeScreenState extends State<HomeScreen>
     {
       'title': 'Subjects',
       'icon': Icons.book_outlined,
-      'gradient': [Color(0xFF6C63FF), Color(0xFF9B59B6)],
+      'gradient': [const Color(0xFF4F8FF7), const Color(0xFF2563EB)],
       'route': '/subjects',
       'count': 'Active',
     },
     {
       'title': 'Timetable',
       'icon': Icons.calendar_view_week_outlined,
-      'gradient': [Color(0xFF43E97B), Color(0xFF38F9D7)],
+      'gradient': [const Color(0xFF34D399), const Color(0xFF059669)],
       'route': '/timetable',
-      'count': 'Check ',
+      'count': 'Check',
     },
     {
       'title': 'Exams',
       'icon': Icons.alarm_outlined,
-      'gradient': [Color(0xFFFF6584), Color(0xFFFFB347)],
+      'gradient': [const Color(0xFFF472B6), const Color(0xFFDB2777)],
       'route': '/exams',
       'count': 'Check',
     },
     {
       'title': 'Attendance',
       'icon': Icons.check_circle_outline_rounded,
-      'gradient': [Color(0xFF38BDF8), Color(0xFF6C63FF)],
+      'gradient': [const Color(0xFF38BDF8), const Color(0xFF0284C7)],
       'route': '/attendance',
-      'count': _effectiveAttendance.toStringAsFixed(0) + '%',
+      'count': '${_effectiveAttendance.toStringAsFixed(0)}%',
     },
     {
       'title': 'Pomodoro',
       'icon': Icons.timer_outlined,
-      'gradient': [Color(0xFFA78BFA), Color(0xFFFF6584)],
+      'gradient': [const Color(0xFF818CF8), const Color(0xFF4F46E5)],
       'route': '/pomodoro',
       'count': 'Start Focus',
     },
     {
       'title': 'Notes',
       'icon': Icons.sticky_note_2_outlined,
-      'gradient': [Color(0xFFFFB347), Color(0xFFFFCC02)],
+      'gradient': [const Color(0xFFFBBF24), const Color(0xFFD97706)],
       'route': '/notes',
       'count': 'My Notes',
     },
     {
       'title': 'Marks',
       'icon': Icons.bar_chart_rounded,
-      'gradient': [Color(0xFF34D399), Color(0xFF38BDF8)],
+      'gradient': [const Color(0xFF2DD4BF), const Color(0xFF0D9488)],
       'route': '/marks',
       'count': 'View All',
     },
@@ -393,21 +393,30 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
 
-                // Feature grid
+                // Feature grid (compact, responsive multi-column layout)
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  sliver: SliverGrid(
-                    delegate: SliverChildBuilderDelegate(
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.crossAxisExtent;
+                      final cols = width >= 960
+                          ? 4
+                          : width >= 620
+                              ? 3
+                              : 2;
+                      return SliverGrid(
+                        delegate: SliverChildBuilderDelegate(
                           (context, i) => _buildFeatureCard(_quickFeatures[i], i),
-                      childCount: _quickFeatures.length,
-                    ),
-                    gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 1.1,
-                    ),
+                          childCount: _quickFeatures.length,
+                        ),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 102,
+                        ),
+                      );
+                    },
                   ),
                 ),
 
@@ -520,9 +529,22 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  String get _displayName => LocalStore.getDisplayName(
+        sessionName: Session.name,
+        sessionEmail: Session.email,
+      );
+
+  String get _initials {
+    final parts = _displayName.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return _displayName.isNotEmpty ? _displayName[0].toUpperCase() : 'S';
+  }
+
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -530,21 +552,21 @@ class _HomeScreenState extends State<HomeScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Hi, User 👋',
+                'Hi, $_displayName 👋',
                 style: TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 14,
                   fontFamily: 'Poppins',
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               ShaderMask(
                 shaderCallback: (bounds) =>
                     AppGradients.primaryGradient.createShader(bounds),
                 child: const Text(
                   'StudySpark',
                   style: TextStyle(
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
                     fontFamily: 'Poppins',
@@ -556,8 +578,11 @@ class _HomeScreenState extends State<HomeScreen>
           Row(
             children: [
               _buildHeaderIcon(Icons.notifications_none_rounded),
-              const SizedBox(width: 12),
-              _buildAvatar(),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(context, '/profile').then((_) => _loadDashboard()),
+                child: _buildAvatar(),
+              ),
             ],
           ),
         ],
@@ -596,19 +621,19 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildAvatar() {
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: AppGradients.primaryGradient,
       ),
-      child: const Center(
+      child: Center(
         child: Text(
-          'HI',
-          style: TextStyle(
+          _initials,
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w700,
-            fontSize: 14,
+            fontSize: 13,
             fontFamily: 'Poppins',
           ),
         ),
@@ -730,54 +755,62 @@ class _HomeScreenState extends State<HomeScreen>
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.bgCard,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white.withOpacity(0.06)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.borderSubtle),
         ),
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
           children: [
             Container(
-              width: 46,
-              height: 46,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: gradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
+                color: gradient.first.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: gradient.first.withOpacity(0.35), width: 1),
               ),
               child: Icon(
                 feature['icon'] as IconData,
-                color: Colors.white,
-                size: 22,
+                color: gradient.first,
+                size: 19,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  feature['title'] as String,
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'Poppins',
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    feature['title'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      fontFamily: 'Poppins',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  feature['count'] as String,
-                  style: TextStyle(
-                    color: gradient.first,
-                    fontSize: 12,
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(height: 2),
+                  Text(
+                    feature['count'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 11,
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: AppTheme.textMuted.withOpacity(0.6),
+              size: 18,
             ),
           ],
         ),

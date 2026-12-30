@@ -73,6 +73,7 @@ class _LoginScreenState extends State<LoginScreen>
       if (!mounted) return;
       if (res.containsKey('user')) {
         Session.set(res['user']);
+        LocalStore.saveUserProfile(Map<String, dynamic>.from(res['user']));
         LocalStore.recordDailyLogin();
         Navigator.pushReplacementNamed(context, '/home');
       } else {
