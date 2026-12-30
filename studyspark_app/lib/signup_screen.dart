@@ -16,7 +16,6 @@ class _SignupScreenState extends State<SignupScreen>
   final _nameCtrl    = TextEditingController();
   final _emailCtrl   = TextEditingController();
   final _phoneCtrl   = TextEditingController();
-  final _courseCtrl  = TextEditingController();
   final _passCtrl    = TextEditingController();
   final _confirmCtrl = TextEditingController();
 
@@ -26,6 +25,7 @@ class _SignupScreenState extends State<SignupScreen>
   bool _agreed         = false;
   String? _error;
   String _selectedYear = '1st Year';
+  String _selectedCourse = _courses.first;
   late AnimationController _anim;
 
   // Per-field inline validation errors
@@ -35,6 +35,19 @@ class _SignupScreenState extends State<SignupScreen>
   String? _courseError;
   String? _passError;
   String? _confirmError;
+
+  static const List<String> _courses = [
+    'BTECH COMPUTER SCIENCE',
+    'BTECH INFORMATION TECHNOLOGY',
+    'BTECH CYBERSECURITY',
+    'BTECH ECE',
+    'BTECH EEE',
+    'BTECH BIOTECHNOLOGY',
+    'BTECH BIOMEDICAL',
+    'BTECH BIOINFORMATICS',
+    'BTECH MECHANICAL ENGINEERING',
+    'BTECH AUTOMOBILE ENGINEERING',
+  ];
 
   final List<String> _years = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Post Grad'];
 
@@ -73,7 +86,6 @@ class _SignupScreenState extends State<SignupScreen>
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
-    _courseCtrl.dispose();
     _passCtrl.dispose();
     _confirmCtrl.dispose();
     _anim.dispose();
@@ -148,7 +160,7 @@ class _SignupScreenState extends State<SignupScreen>
     final nameErr    = _validateName(_nameCtrl.text);
     final emailErr   = _validateEmail(_emailCtrl.text);
     final phoneErr   = _validatePhone(_phoneCtrl.text);
-    final courseErr  = _validateCourse(_courseCtrl.text);
+    final courseErr  = _courses.contains(_selectedCourse) ? null : 'Please select a course';
     final passErr    = _validatePassword(_passCtrl.text);
     final confirmErr = _validateConfirm(_passCtrl.text, _confirmCtrl.text);
 
@@ -184,7 +196,7 @@ class _SignupScreenState extends State<SignupScreen>
     final name    = _nameCtrl.text.trim();
     final email   = _emailCtrl.text.trim();
     final phone   = _phoneCtrl.text.trim();
-    final course  = _courseCtrl.text.trim();
+    final course  = _selectedCourse;
     final pass    = _passCtrl.text;
     final confirm = _confirmCtrl.text;
 
@@ -354,12 +366,47 @@ class _SignupScreenState extends State<SignupScreen>
 
                 _label('Course / Department'),
                 const SizedBox(height: 8),
-                _field(
-                  _courseCtrl,
-                  'e.g. Computer Science',
-                  Icons.school_outlined,
-                  errorText: _courseError,
-                  onChanged: (v) => setState(() => _courseError = _validateCourse(v)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.bgCard,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.school_outlined, color: AppTheme.textMuted, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          menuMaxHeight: 280,
+                          value: _selectedCourse,
+                          dropdownColor: AppTheme.bgCardLight,
+                          iconEnabledColor: AppTheme.textMuted,
+                          style: const TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                          ),
+                          items: _courses
+                              .map((c) => DropdownMenuItem<String>(
+                                    value: c,
+                                    child: Text(c, overflow: TextOverflow.ellipsis),
+                                  ))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _selectedCourse = v;
+                                _courseError = null;
+                              });
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
                 const SizedBox(height: 20),
 
