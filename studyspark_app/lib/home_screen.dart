@@ -24,7 +24,15 @@ class _HomeScreenState extends State<HomeScreen>
   List<Map<String, dynamic>> _localTodayClasses = [];
 
   Future<void> _loadDashboard() async {
-    // Update & persist daily login streak immediately (minimum 1d on open/login today)
+    // Ensure department core subjects are seeded once for the active user account
+    final course = Session.course.isNotEmpty
+        ? Session.course
+        : (LocalStore.getUserProfile()['course']?.toString() ?? '');
+    if (course.isNotEmpty) {
+      LocalStore.seedDepartmentSubjectsIfNeeded(course);
+    }
+
+    // Update & persist daily login streak for the active user only (minimum 1d today)
     final localStreak = LocalStore.recordDailyLogin();
     final localAtt = LocalStore.getOverallAttendance();
     final localClasses = LocalStore.getTodaysClasses();

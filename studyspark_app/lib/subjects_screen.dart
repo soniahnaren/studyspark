@@ -20,7 +20,14 @@ class _SubjectsScreenState extends State<SubjectsScreen>
 
   Future<void> _loadSubjects() async {
     setState(() => _loading = true);
-    // Load persisted local subjects immediately so UI is instant & works offline
+    // Seed department core subjects once for this user account if not yet seeded
+    final course = Session.course.isNotEmpty
+        ? Session.course
+        : (LocalStore.getUserProfile()['course']?.toString() ?? '');
+    if (course.isNotEmpty) {
+      LocalStore.seedDepartmentSubjectsIfNeeded(course);
+    }
+    // Load persisted local subjects for the active user only
     final local = LocalStore.getSubjects();
     if (mounted) {
       setState(() {

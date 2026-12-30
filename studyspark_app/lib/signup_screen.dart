@@ -213,21 +213,23 @@ class _SignupScreenState extends State<SignupScreen>
       });
       if (!mounted) return;
       if (res.containsKey('message')) {
-        // Record daily login streak & persist immutable email + user profile
-        LocalStore.saveUserProfile({
+        final profileData = {
           'name': name,
           'email': email,
           'phone': phone,
           'course': course,
           'year': _selectedYear,
-        });
-        LocalStore.recordDailyLogin();
+        };
+        // Set isolated per-email active user & seed department subjects once
+        LocalStore.setActiveUser(email, profile: profileData);
+        LocalStore.recordDailyLogin(email: email);
         // Auto login
         final login = await ApiService.login(email, pass);
         if (!mounted) return;
         if (login.containsKey('user')) {
-          Session.set(login['user']);
-          LocalStore.saveUserProfile(Map<String, dynamic>.from(login['user']));
+          final userMap = Map<String, dynamic>.from(login['user']);
+          Session.set(userMap);
+          LocalStore.setActiveUser((userMap['email'] ?? email).toString(), profile: userMap);
           Navigator.pushReplacementNamed(context, '/home');
         } else {
           Navigator.pushReplacementNamed(context, '/login');

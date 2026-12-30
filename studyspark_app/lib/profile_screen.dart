@@ -212,11 +212,16 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   Future<void> _performLogout(BuildContext context) async {
+    final email = Session.email;
+    if (email.isNotEmpty) {
+      try { await ApiService.logout(email); } catch (_) {}
+    }
     Session.clear();
+    LocalStore.clearActiveUser();
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
-            (_) => false,
+        (_) => false,
       );
     }
   }

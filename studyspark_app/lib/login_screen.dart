@@ -72,9 +72,13 @@ class _LoginScreenState extends State<LoginScreen>
       final res = await ApiService.login(email, password);
       if (!mounted) return;
       if (res.containsKey('user')) {
-        Session.set(res['user']);
-        LocalStore.saveUserProfile(Map<String, dynamic>.from(res['user']));
-        LocalStore.recordDailyLogin();
+        final userMap = Map<String, dynamic>.from(res['user']);
+        Session.set(userMap);
+        LocalStore.setActiveUser(
+          (userMap['email'] ?? email).toString(),
+          profile: userMap,
+        );
+        LocalStore.recordDailyLogin(email: Session.email);
         Navigator.pushReplacementNamed(context, '/home');
       } else {
         setState(() => _error = res['error'] ?? 'Login failed');
